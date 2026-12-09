@@ -13,23 +13,37 @@
     </div>
 
     <div class="bg-gray-800 p-6 rounded-lg shadow-sm border border-gray-700" x-data="receiptList()">
-        <div class="flex justify-between items-center mb-6">
-            <h2 class="text-xl font-bold">Daftar Seluruh Kuitansi</h2>
+        <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
+            <h2 class="text-xl font-bold">Daftar Kuitansi (TA {{ $selectedYear }})</h2>
 
-            <!-- Search Form -->
-            <form action="{{ route('receipts.list') }}" method="GET" class="flex space-x-2">
+            <!-- Filter & Search Form -->
+            <form action="{{ route('receipts.list') }}" method="GET" class="flex flex-wrap items-center gap-2">
+                <select name="tahun_anggaran" onchange="this.form.submit()"
+                    class="border border-gray-600 bg-gray-700 text-gray-100 p-2 rounded focus:border-blue-500 focus:ring focus:ring-blue-200"
+                    aria-label="Filter Tahun Anggaran">
+                    @foreach($availableYears as $year)
+                        <option value="{{ $year }}" @selected((string) $year === (string) $selectedYear)>
+                            TA {{ $year }}
+                        </option>
+                    @endforeach
+                </select>
                 <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Cari kuitansi..."
                     class="border border-gray-600 bg-gray-700 text-gray-100 p-2 rounded focus:border-blue-500 focus:ring focus:ring-blue-200">
                 <button type="submit"
                     class="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700">Cari</button>
                 @if(request('search'))
-                    <a href="{{ route('receipts.list') }}"
+                    <a href="{{ route('receipts.list', ['tahun_anggaran' => $selectedYear]) }}"
                         class="bg-gray-400 text-white px-4 py-2 rounded shadow hover:bg-gray-500 flex items-center">Reset</a>
                 @endif
-                <a href="{{ route('receipts.print_all') }}" target="_blank"
-                    class="bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 flex items-center ml-2">Cetak
+                <a href="{{ route('receipts.export', ['tahun_anggaran' => $selectedYear]) }}"
+                    class="bg-emerald-600 text-white px-4 py-2 rounded shadow hover:bg-emerald-700 flex items-center">Export
+                    Excel</a>
+                <a href="{{ route('receipts.print_all', ['tahun_anggaran' => $selectedYear]) }}" target="_blank"
+                    class="bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700 flex items-center">Cetak
                     Semua</a>
-                <button type="button" @click="deleteAllReceipts" class="bg-red-600 text-white px-4 py-2 rounded shadow hover:bg-red-700 flex items-center ml-2">Hapus Semua</button>
+                <button type="button" @click="deleteAllReceipts"
+                    class="bg-red-600 text-white px-4 py-2 rounded shadow hover:bg-red-700 flex items-center">Hapus
+                    Semua</button>
             </form>
         </div>
 
@@ -62,7 +76,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-6 text-center text-gray-400">Tidak ada data kuitansi ditemukan.</td>
+                            <td colspan="6" class="px-4 py-6 text-center text-gray-400">Tidak ada data kuitansi ditemukan.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -103,8 +117,8 @@
                 },
                 async deleteAllReceipts() {
                     Swal.fire({
-                        title: 'Hapus SEMUA Kuitansi?',
-                        text: 'Anda yakin ingin menghapus SELURUH kuitansi? Pastikan Anda sudah mengunduh/mencetak semua kuitansi terlebih dahulu!',
+                        title: 'Hapus Semua Kuitansi TA {{ $selectedYear }}?',
+                        text: 'Anda yakin ingin menghapus SELURUH kuitansi Tahun Anggaran {{ $selectedYear }}? Pastikan Anda sudah mengunduh/mencetak semua kuitansi terlebih dahulu!',
                         icon: 'warning',
                         showCancelButton: true,
                         confirmButtonColor: '#d33',
@@ -113,7 +127,9 @@
                     }).then(async (result) => {
                         if (result.isConfirmed) {
                             try {
-                                await axios.delete('/receipts/delete-all');
+                                await axios.delete('/receipts/delete-all', {
+                                    params: { tahun_anggaran: '{{ $selectedYear }}' }
+                                });
                                 window.location.reload();
                             } catch (error) {
                                 Swal.fire('Gagal!', 'Gagal menghapus semua kuitansi', 'error');

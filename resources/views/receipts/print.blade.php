@@ -32,7 +32,7 @@
             <tr>
                 <td style="padding: 1px 0;"><strong>Tahun Anggaran</strong></td>
                 <td style="padding: 1px 8px;">:</td>
-                <td style="padding: 1px 0;">{{ $setting->tahun_anggaran }}</td>
+                <td style="padding: 1px 0;">{{ $receipt->tahun_anggaran ?: $setting->tahun_anggaran }}</td>
             </tr>
             <tr>
                 <td style="padding: 1px 0;"><strong>Nomor Bukti</strong></td>

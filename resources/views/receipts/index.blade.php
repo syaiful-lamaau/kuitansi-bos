@@ -114,7 +114,7 @@
                                 <div class="space-y-4">
                                     <div>
                                         <label class="block text-sm mb-1 text-gray-300">Tahun Anggaran</label>
-                                        <input type="text" :value="setting.tahun_anggaran"
+                                        <input type="text" :value="isEditing ? (receipt.tahun_anggaran || setting.tahun_anggaran) : setting.tahun_anggaran"
                                             class="w-full border border-gray-600 p-2 rounded bg-gray-900 text-gray-400"
                                             disabled>
                                     </div>
@@ -236,7 +236,7 @@
                                         </tr>
                                     </template>
                                     <tr x-show="receipts.length === 0">
-                                        <td colspan="5" class="px-4 py-4 text-center text-gray-400">Belum ada kuitansi</td>
+                                        <td colspan="6" class="px-4 py-4 text-center text-gray-400">Belum ada kuitansi</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -271,6 +271,8 @@
                 editId: null,
                 oldJumlah: 0,
                 receipt: {
+                    nomor_bukti: '',
+                    tahun_anggaran: '',
                     tanggal: new Date().toISOString().split('T')[0],
                     sudah_terima_dari: 'Bendahara Madrasah',
                     jumlah: 0,
@@ -318,6 +320,9 @@
                 get currentSaldo() {
                     let totalPagu = parseInt(this.setting.total_pagu_anggaran) || 0;
                     let pengeluaran = parseInt(this.total_pengeluaran) || 0;
+                    if (this.isEditing && this.receipt.tahun_anggaran && this.receipt.tahun_anggaran != this.setting.tahun_anggaran) {
+                        return totalPagu - pengeluaran;
+                    }
                     if (this.isEditing) {
                         pengeluaran -= this.oldJumlah;
                     }
@@ -391,6 +396,15 @@
                         const response = await axios.post('/settings', this.setting);
                         if (response.data.success) {
                             this.isSettingEditing = false;
+                            if (response.data.receipts !== undefined) {
+                                this.receipts = response.data.receipts;
+                            }
+                            if (response.data.next_nomor_bukti) {
+                                this.next_nomor_bukti = response.data.next_nomor_bukti;
+                            }
+                            if (response.data.total_pengeluaran !== undefined) {
+                                this.total_pengeluaran = parseInt(response.data.total_pengeluaran) || 0;
+                            }
                             Toast.fire({
                                 icon: 'success',
                                 title: 'Pengaturan berhasil disimpan!'
@@ -431,7 +445,8 @@
                         return;
                     }
 
-                    if (this.currentSaldo < 0) {
+                    const isActiveYearReceipt = !this.isEditing || !this.receipt.tahun_anggaran || this.receipt.tahun_anggaran == this.setting.tahun_anggaran;
+                    if (isActiveYearReceipt && this.currentSaldo < 0) {
                         Swal.fire({
                             icon: 'error',
                             title: 'Saldo Tidak Cukup',
@@ -454,7 +469,9 @@
                             if (this.isEditing) {
                                 let idx = this.receipts.findIndex(r => r.id === this.editId);
                                 if (idx !== -1) this.receipts[idx] = response.data.receipt;
-                                this.total_pengeluaran = parseInt(this.total_pengeluaran) - parseInt(this.oldJumlah) + parseInt(this.receipt.jumlah);
+                                if (!this.receipt.tahun_anggaran || this.receipt.tahun_anggaran == this.setting.tahun_anggaran) {
+                                    this.total_pengeluaran = parseInt(this.total_pengeluaran) - parseInt(this.oldJumlah) + parseInt(this.receipt.jumlah);
+                                }
                             } else {
                                 this.receipts.unshift(response.data.receipt);
                                 if (this.receipts.length > 5) this.receipts.pop();
@@ -465,13 +482,13 @@
                             // Buka tab baru untuk print
                             window.open(response.data.print_url, '_blank');
 
-                            // Reset form
-                            this.cancelEdit();
-
                             Toast.fire({
                                 icon: 'success',
                                 title: this.isEditing ? 'Kuitansi diperbarui!' : 'Kuitansi berhasil dibuat!'
                             });
+
+                            // Reset form
+                            this.cancelEdit();
                         }
                     } catch (error) {
                         if (error.response && error.response.data && error.response.data.message) {
@@ -488,6 +505,8 @@
                     this.editId = item.id;
                     this.oldJumlah = item.jumlah;
 
+                    this.receipt.nomor_bukti = item.nomor_bukti;
+                    this.receipt.tahun_anggaran = item.tahun_anggaran || '';
                     this.receipt.tanggal = item.tanggal.substring(0, 10);
                     this.receipt.jumlah = item.jumlah;
                     this.receipt.nama_penerima = item.nama_penerima || '';
@@ -515,6 +534,8 @@
                     this.editId = null;
                     this.oldJumlah = 0;
 
+                    this.receipt.nomor_bukti = '';
+                    this.receipt.tahun_anggaran = '';
                     this.receipt.sudah_terima_dari = 'Bendahara Madrasah';
                     this.receipt.jumlah = 0;
                     this.jumlah_format = '';

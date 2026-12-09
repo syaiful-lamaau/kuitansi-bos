@@ -13,6 +13,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/', [ReceiptController::class, 'index'])->name('home');
     Route::post('/settings', [ReceiptController::class, 'storeSetting']);
     Route::get('/receipts/list', [ReceiptController::class, 'list'])->name('receipts.list');
+    Route::get('/receipts/export', [ReceiptController::class, 'exportExcel'])->name('receipts.export');
     Route::post('/receipts', [ReceiptController::class, 'storeReceipt']);
     Route::put('/receipts/{id}', [ReceiptController::class, 'update']);
     Route::get('/receipts/print-all', [ReceiptController::class, 'printAll'])->name('receipts.print_all');
