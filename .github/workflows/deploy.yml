@@ -17,16 +17,24 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: 2223
           script: |
+            set -e
+
             mkdir -p /opt/apps/kuitansi-bos
             cd /opt/apps/kuitansi-bos
+
             if [ ! -d ".git" ]; then
               git clone git@github.com:syaiful-lamaau/kuitansi-bos.git .
-            else
-              git pull origin main
             fi
+
+            before="$(git rev-parse HEAD)"
+            git pull origin main
+            after="$(git rev-parse HEAD)"
+            echo "Deploy revision: ${before} -> ${after}"
+
             if [ ! -f ".env" ]; then
               cp .env.example .env
             fi
+
             docker compose down
             docker compose up -d --build
             docker compose exec -T app php artisan optimize:clear
@@ -34,3 +42,12 @@ jobs:
             docker compose exec -T app php artisan route:cache
             docker compose exec -T app php artisan view:cache
             docker compose exec -T app php artisan migrate --force
+
+            echo "== Health check =="
+            status="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/login || echo 000)"
+            echo "GET /login -> HTTP ${status}"
+            if [ "${status}" != "200" ]; then
+              echo "ERROR: health check failed (HTTP ${status})"
+              exit 1
+            fi
+            echo "Deploy OK"
